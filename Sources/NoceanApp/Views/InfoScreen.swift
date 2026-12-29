@@ -6,7 +6,7 @@ import NoceanCore
 /// Details about the open note (stats, dates, media disk size) plus about-app info, matching `InfoScreen.kt`.
 struct InfoScreen: View {
     let title: String
-    let body: RichBody
+    let richBody: RichBody
     let createdAt: Int64
     let updatedAt: Int64
     let mediaByteProvider: (Set<String>) -> Int64
@@ -18,7 +18,7 @@ struct InfoScreen: View {
     @State private var mediaBytes: Int64 = 0
 
     private var stats: NoteStats {
-        RichTextEngine.computeStats(for: body)
+        RichTextEngine.computeStats(for: richBody)
     }
 
     private var versionName: String {
@@ -95,8 +95,8 @@ struct InfoScreen: View {
             .padding(.leading, 14)
             .padding(.top, 8)
         }
-        .task(id: body) {
-            let files = Set(body.spans.compactMap { span -> String? in
+        .task(id: richBody) {
+            let files = Set(richBody.spans.compactMap { span -> String? in
                 guard MediaKind.typeNames.contains(span.type) else { return nil }
                 return span.value
             })

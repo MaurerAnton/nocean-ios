@@ -266,7 +266,7 @@ struct EditorScreen: View {
                 let activeNote = appState.repo.get(noteId)
                 InfoScreen(
                     title: title,
-                    body: snapshotBody,
+                    richBody: snapshotBody,
                     createdAt: createdAt,
                     updatedAt: activeNote?.updatedAt ?? createdAt,
                     mediaByteProvider: { files in
