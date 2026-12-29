@@ -170,39 +170,68 @@ public enum NoteFonts {
         return nil
     }
 
+    /// Returns true if the font carries a bold trait.
+    public static func isBold(_ font: UIFont) -> Bool {
+        font.fontDescriptor.symbolicTraits.contains(.traitBold)
+    }
+
+    /// Returns true if the font carries an italic trait or oblique shear matrix.
+    public static func isItalic(_ font: UIFont) -> Bool {
+        if font.fontDescriptor.symbolicTraits.contains(.traitItalic) {
+            return true
+        }
+        let m = font.fontDescriptor.matrix
+        return abs(m.c) > 0.001 || abs(m.b) > 0.001
+    }
+
     private static func applyingTraits(_ base: UIFont, size: CGFloat, bold: Bool, italic: Bool) -> UIFont {
-        var traits = base.fontDescriptor.symbolicTraits
+        if !bold && !italic {
+            return base.withSize(size)
+        }
+
+        // First try adjusting variable-font weight / symbolic traits directly on the base descriptor.
+        var descriptor = base.fontDescriptor
         if bold {
-            traits.insert(.traitBold)
-        } else {
-            traits.remove(.traitBold)
+            let weightTrait: [UIFontDescriptor.TraitKey: Any] = [.weight: UIFont.Weight.bold.rawValue]
+            descriptor = descriptor.addingAttributes([.traits: weightTrait])
+            if let withTraits = descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(.traitBold)) {
+                descriptor = withTraits
+            }
         }
         if italic {
-            traits.insert(.traitItalic)
-        } else {
-            traits.remove(.traitItalic)
+            let shear = CGAffineTransform(a: 1, b: 0, c: 0.22, d: 1, tx: 0, ty: 0)
+            descriptor = descriptor.addingAttributes([.matrix: shear])
+            if let withTraits = descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(.traitItalic)) {
+                descriptor = withTraits
+            }
         }
-        if let descriptor = base.fontDescriptor.withSymbolicTraits(traits) {
-            return UIFont(descriptor: descriptor, size: size)
+        let candidate = UIFont(descriptor: descriptor, size: size)
+        if (!bold || isBold(candidate)) && (!italic || isItalic(candidate)) {
+            return candidate
         }
-        // Fallback using family + weight trait when symbolic traits cannot be applied directly.
-        let weight: UIFont.Weight = bold ? .bold : .regular
-        var attrs: [UIFontDescriptor.AttributeName: Any] = [
-            .family: base.familyName,
-            .traits: [UIFontDescriptor.TraitKey.weight: weight.rawValue],
-            .size: size
-        ]
-        if italic {
-            attrs[.traits] = [
-                UIFontDescriptor.TraitKey.weight: weight.rawValue,
-                UIFontDescriptor.TraitKey.slant: 0.2
-            ]
+
+        // If variable weight did not produce a bold trait, synthesize bold weight on the same point size.
+        if bold && !isBold(candidate) {
+            let weighted = UIFont.systemFont(ofSize: size, weight: .bold)
+            if italic && !isItalic(weighted) {
+                let shear = CGAffineTransform(a: 1, b: 0, c: 0.22, d: 1, tx: 0, ty: 0)
+                let skewed = weighted.fontDescriptor.addingAttributes([.matrix: shear])
+                let final = UIFont(descriptor: skewed, size: size)
+                if isBold(final) && isItalic(final) {
+                    return final
+                }
+            }
+            if isBold(weighted) {
+                return weighted
+            }
         }
-        let descriptor = UIFontDescriptor(fontAttributes: attrs)
-        let resolved = UIFont(descriptor: descriptor, size: size)
-        if let finalDescriptor = resolved.fontDescriptor.withSymbolicTraits(traits) {
-            return UIFont(descriptor: finalDescriptor, size: size)
+
+        if italic && !isItalic(candidate) {
+            let shear = CGAffineTransform(a: 1, b: 0, c: 0.22, d: 1, tx: 0, ty: 0)
+            let skewed = base.fontDescriptor.addingAttributes([.matrix: shear])
+            return UIFont(descriptor: skewed, size: size)
         }
-        return resolved
+
+        return candidate
     }
 }

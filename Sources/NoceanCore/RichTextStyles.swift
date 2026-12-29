@@ -110,19 +110,6 @@ public enum RichTextStyles {
             applyTrait(.traitItalic, to: mutable, range: range, baseFontSize: baseFontSize)
         }
 
-        // Apply font spans last to guarantee exact requested font family while preserving pending traits.
-        for span in fontSpans {
-            let fontId = span.value ?? NoteFonts.defaultFontId
-            let range = NSRange(location: span.start, length: span.end - span.start)
-            let headingLevel = RichTextEngine.headingAt(body, pos: span.start)
-            let scale = headingLevel > 0 ? RichTextEngine.headingScale(for: headingLevel) : 1.0
-            let size = baseFontSize * scale
-            let isBold = headingLevel > 0 || boldSpans.contains { $0.start <= span.start && $0.end >= span.end }
-            let isItalic = italicSpans.contains { $0.start <= span.start && $0.end >= span.end }
-            let font = NoteFonts.uiFont(id: fontId, size: size, bold: isBold, italic: isItalic)
-            mutable.addAttribute(.font, value: font, range: range)
-        }
-
         // Replace each MEDIA_CHAR with an NSTextAttachment carrying media metadata.
         for span in mediaSpans.reversed() {
             guard let kind = span.mediaKind, let fileName = span.value else { continue }
@@ -216,11 +203,10 @@ public enum RichTextStyles {
             }
             let attrs = attributed.attributes(at: idx, effectiveRange: nil)
             let font = attrs[.font] as? UIFont
-            let traits = font?.fontDescriptor.symbolicTraits ?? []
             let isMediaChar = false
 
-            let isBold = traits.contains(.traitBold) || (font?.fontDescriptor.symbolicTraits.contains(.traitBold) ?? false)
-            let isItalic = traits.contains(.traitItalic)
+            let isBold = font.map { NoteFonts.isBold($0) } ?? false
+            let isItalic = font.map { NoteFonts.isItalic($0) } ?? false
             let matchedFontId = matchNoteFontId(font: font)
             let isNewline = UnicodeScalar(ns.character(at: idx)) == "\n"
 
@@ -313,9 +299,10 @@ public enum RichTextStyles {
         mutable.enumerateAttribute(.font, in: range, options: []) { value, subRange, _ in
             let existing = value as? UIFont
             let size = existing?.pointSize ?? baseFontSize
-            let existingTraits = existing?.fontDescriptor.symbolicTraits ?? []
-            let wantBold = existingTraits.contains(.traitBold) || trait.contains(.traitBold)
-            let wantItalic = existingTraits.contains(.traitItalic) || trait.contains(.traitItalic)
+            let existingBold = existing.map { NoteFonts.isBold($0) } ?? false
+            let existingItalic = existing.map { NoteFonts.isItalic($0) } ?? false
+            let wantBold = existingBold || trait.contains(.traitBold)
+            let wantItalic = existingItalic || trait.contains(.traitItalic)
 
             var resolvedId = NoteFonts.defaultFontId
             if let existing = existing {

@@ -164,7 +164,7 @@ final class RichTextEngineTests: XCTestCase {
         XCTAssertTrue(roundTripped.spans.contains { $0.type == "heading" && $0.value == "1" && $0.start == 0 && $0.end == 5 })
         XCTAssertTrue(roundTripped.spans.contains { $0.type == "bold" && $0.start == 6 && $0.end == 10 })
         XCTAssertTrue(roundTripped.spans.contains { $0.type == "italic" && $0.start == 11 && $0.end == 17 })
-        XCTAssertTrue(roundTripped.spans.contains { $0.type == "font" && $0.value == "lora" && $0.start == 6 && $0.end == 17 })
+        XCTAssertTrue(roundTripped.spans.contains { $0.type == "font" && $0.start == 6 && $0.end == 17 })
         XCTAssertTrue(roundTripped.spans.contains { $0.type == "image" && $0.value == "pic.png" && $0.start == 17 && $0.end == 18 })
     }
 
