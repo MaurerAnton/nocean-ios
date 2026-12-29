@@ -71,10 +71,21 @@ public enum NoteFonts {
             if let foundSub = bundle.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") {
                 urls.append(contentsOf: foundSub)
             }
+            if let resURL = bundle.resourceURL {
+                let fm = FileManager.default
+                let direct = resURL.appendingPathComponent("Fonts")
+                if let items = try? fm.contentsOfDirectory(at: direct, includingPropertiesForKeys: nil) {
+                    urls.append(contentsOf: items.filter { $0.pathExtension.lowercased() == "ttf" })
+                }
+                if let items = try? fm.contentsOfDirectory(at: resURL, includingPropertiesForKeys: nil) {
+                    urls.append(contentsOf: items.filter { $0.pathExtension.lowercased() == "ttf" })
+                }
+            }
         }
         for url in urls {
             CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         }
+        fontCache.removeAll()
     }
 
     public static func byId(_ id: String?) -> NoteFont? {
@@ -142,9 +153,19 @@ public enum NoteFonts {
         if let psName = font.postScriptName, let resolved = UIFont(name: psName, size: size) {
             return resolved
         }
+        if let psName = font.postScriptName {
+            let ctFont = CTFontCreateWithName(psName as CFString, size, nil)
+            let actualName = CTFontCopyPostScriptName(ctFont) as String
+            if actualName.caseInsensitiveCompare(psName) == .orderedSame {
+                return ctFont as UIFont
+            }
+        }
         if let family = font.familyName {
             let descriptor = UIFontDescriptor(fontAttributes: [.family: family])
-            return UIFont(descriptor: descriptor, size: size)
+            let candidate = UIFont(descriptor: descriptor, size: size)
+            if candidate.familyName.caseInsensitiveCompare(family) == .orderedSame {
+                return candidate
+            }
         }
         return nil
     }

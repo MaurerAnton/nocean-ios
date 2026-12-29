@@ -100,7 +100,7 @@ public enum RichTextStyles {
             mutable.addAttribute(.font, value: font, range: range)
         }
 
-        // Apply bold and italic traits to ranges without overriding custom font family.
+        // Apply bold and italic traits spanning across ranges (including across font boundaries).
         for span in boldSpans {
             let range = NSRange(location: span.start, length: span.end - span.start)
             applyTrait(.traitBold, to: mutable, range: range, baseFontSize: baseFontSize)
@@ -108,6 +108,19 @@ public enum RichTextStyles {
         for span in italicSpans {
             let range = NSRange(location: span.start, length: span.end - span.start)
             applyTrait(.traitItalic, to: mutable, range: range, baseFontSize: baseFontSize)
+        }
+
+        // Apply font spans last to guarantee exact requested font family while preserving pending traits.
+        for span in fontSpans {
+            let fontId = span.value ?? NoteFonts.defaultFontId
+            let range = NSRange(location: span.start, length: span.end - span.start)
+            let headingLevel = RichTextEngine.headingAt(body, pos: span.start)
+            let scale = headingLevel > 0 ? RichTextEngine.headingScale(for: headingLevel) : 1.0
+            let size = baseFontSize * scale
+            let isBold = headingLevel > 0 || boldSpans.contains { $0.start <= span.start && $0.end >= span.end }
+            let isItalic = italicSpans.contains { $0.start <= span.start && $0.end >= span.end }
+            let font = NoteFonts.uiFont(id: fontId, size: size, bold: isBold, italic: isItalic)
+            mutable.addAttribute(.font, value: font, range: range)
         }
 
         // Replace each MEDIA_CHAR with an NSTextAttachment carrying media metadata.
@@ -296,20 +309,23 @@ public enum RichTextStyles {
         range: NSRange,
         baseFontSize: CGFloat
     ) {
-        let existing = mutable.attribute(.font, at: max(0, min(range.location, max(0, mutable.length - 1))), effectiveRange: nil) as? UIFont
-        let size = existing?.pointSize ?? baseFontSize
-        let existingTraits = existing?.fontDescriptor.symbolicTraits ?? []
-        let wantBold = existingTraits.contains(.traitBold) || trait.contains(.traitBold)
-        let wantItalic = existingTraits.contains(.traitItalic) || trait.contains(.traitItalic)
+        guard range.length > 0, range.location >= 0, range.location + range.length <= mutable.length else { return }
+        mutable.enumerateAttribute(.font, in: range, options: []) { value, subRange, _ in
+            let existing = value as? UIFont
+            let size = existing?.pointSize ?? baseFontSize
+            let existingTraits = existing?.fontDescriptor.symbolicTraits ?? []
+            let wantBold = existingTraits.contains(.traitBold) || trait.contains(.traitBold)
+            let wantItalic = existingTraits.contains(.traitItalic) || trait.contains(.traitItalic)
 
-        var resolvedId = NoteFonts.defaultFontId
-        if let existing = existing {
-            let matched = matchNoteFontId(font: existing) ?? NoteFonts.defaultFontId
-            if matched != NoteFonts.defaultFontId {
-                resolvedId = matched
+            var resolvedId = NoteFonts.defaultFontId
+            if let existing = existing {
+                let matched = matchNoteFontId(font: existing) ?? NoteFonts.defaultFontId
+                if matched != NoteFonts.defaultFontId {
+                    resolvedId = matched
+                }
             }
+            let updatedFont = NoteFonts.uiFont(id: resolvedId, size: size, bold: wantBold, italic: wantItalic)
+            mutable.addAttribute(.font, value: updatedFont, range: subRange)
         }
-        let updatedFont = NoteFonts.uiFont(id: resolvedId, size: size, bold: wantBold, italic: wantItalic)
-        mutable.addAttribute(.font, value: updatedFont, range: range)
     }
 }
