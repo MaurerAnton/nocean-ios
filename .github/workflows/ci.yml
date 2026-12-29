@@ -9,7 +9,7 @@ on:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -23,8 +23,8 @@ jobs:
       - name: Run repository hygiene and stub checks
         run: python3 tools/tidy.py --spdx AGPL-3.0-only --upstream-loc 4057 --min-ratio 0.70
 
-  ios-test:
-    name: iOS Simulator Build, Unit Tests & UI Tests
+  ios-build-and-test:
+    name: iOS Simulator Tests & Release arm64 Unsigned IPA
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -79,20 +79,6 @@ jobs:
           if [ -d build-test/TestResults.xcresult ]; then
             xcrun xccov view --report --only-targets build-test/TestResults.xcresult || true
           fi
-
-  ios-ipa:
-    name: Release arm64 Unsigned IPA
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install XcodeGen
-        run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
-          fi
-      - name: Generate Xcode project
-        run: xcodegen generate
       - name: Build Release arm64 iOS binary
         run: |
           set -euo pipefail
