@@ -100,8 +100,9 @@ struct InfoScreen: View {
                 guard MediaKind.typeNames.contains(span.type) else { return nil }
                 return span.value
             })
+            let provider = mediaByteProvider
             let computed = await Task.detached(priority: .utility) {
-                mediaByteProvider(files)
+                provider(files)
             }.value
             mediaBytes = computed
         }

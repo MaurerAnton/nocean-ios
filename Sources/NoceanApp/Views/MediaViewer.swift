@@ -292,10 +292,6 @@ private final class MediaPlayerController: ObservableObject {
                 guard let self = self else { return }
                 let sec = CMTimeGetSeconds(time)
                 if sec.isFinite { self.position = sec }
-                if self.duration == 0 {
-                    let dur = CMTimeGetSeconds(asset.duration)
-                    if dur.isFinite && dur > 0 { self.duration = dur }
-                }
                 self.isPlaying = (self.player.rate != 0)
             }
         }

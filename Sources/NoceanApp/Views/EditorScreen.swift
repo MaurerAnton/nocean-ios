@@ -552,7 +552,8 @@ private struct FontButtonView: View {
         let font = NoteFonts.byId(fontId) ?? NoteFonts.all[0]
         Button(action: action) {
             HStack(spacing: 6) {
-                NoceanTypography.custom(fontId: font.id, size: 17)
+                Text("Aa")
+                    .font(NoceanTypography.custom(fontId: font.id, size: 17))
                     .foregroundStyle(palette.onSurface)
                 Text(font.label)
                     .font(.custom("GeistMono-Regular", size: 11))
@@ -582,13 +583,14 @@ private struct FontTrayView: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
-                ForEach(NoteFonts.all) { font in
+                ForEach(NoteFonts.all, id: \.id) { font in
                     let active = font.id == selectedFontId
                     Button {
                         onSelect(font.id)
                     } label: {
                         VStack(spacing: 2) {
-                            NoceanTypography.custom(fontId: font.id, size: 22)
+                            Text("Aa")
+                                .font(NoceanTypography.custom(fontId: font.id, size: 22))
                                 .foregroundStyle(active ? palette.primary : palette.onSurface)
                             Text(font.label)
                                 .font(.custom("GeistMono-Regular", size: 10))

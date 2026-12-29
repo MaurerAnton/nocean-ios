@@ -272,7 +272,6 @@ struct ModePickerView: View {
                 .accessibilityLabel("About appearance")
                 .popover(isPresented: $showInfo) {
                     AppearanceInfoPopover(theme: themeStore.theme, palette: palette, glass: glass)
-                        .presentationCompactAdaptation(.popover)
                 }
             }
 

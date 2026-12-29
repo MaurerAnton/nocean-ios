@@ -27,7 +27,7 @@ struct NoteSearchField: View {
                     "",
                     text: $query,
                     prompt: Text(mode.hint)
-                        .foregroundStyle(palette.onSurfaceVariant)
+                        .foregroundColor(palette.onSurfaceVariant)
                 )
                 .font(mode == .regex ? .custom("GeistMono-Regular", size: 17) : .custom("Inter-Regular", size: 17))
                 .foregroundStyle(palette.onSurface)

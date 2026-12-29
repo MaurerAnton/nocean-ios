@@ -234,7 +234,7 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
         let newLevel = (!touched.isEmpty && touched.allSatisfy { $0.level == level }) ? 0 : level
 
         // Update each paragraph in textStorage preserving custom fonts, bold, italic.
-        guard let storage = textStorage else { return }
+        let storage = textStorage
         loading = true
         for p in touched {
             let nsRange = NSRange(location: p.start, length: p.end - p.start)
@@ -308,7 +308,7 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
 
         let allHave = rangeFullyHasTrait(trait, range: range)
         let turnOn = !allHave
-        guard let storage = textStorage else { return }
+        let storage = textStorage
         loading = true
         storage.beginEditing()
         storage.enumerateAttribute(.font, in: range, options: []) { value, subRange, _ in
@@ -336,7 +336,7 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
     }
 
     private func applyFontToRange(_ range: NSRange, fontId: String) {
-        guard let storage = textStorage else { return }
+        let storage = textStorage
         loading = true
         storage.beginEditing()
         storage.enumerateAttribute(.font, in: range, options: []) { value, subRange, _ in
@@ -395,7 +395,8 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
     func textViewDidChange(_ textView: UITextView) {
         if loading { return }
         let insertedRange = changedRange
-        if insertedRange.length > 0 && !skipTypingStyles, let storage = textStorage,
+        let storage = textStorage
+        if insertedRange.length > 0 && !skipTypingStyles,
            insertedRange.location + insertedRange.length <= storage.length {
             loading = true
             storage.beginEditing()
@@ -415,7 +416,7 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
         }
 
         // Keep paragraph font sizes normalized if any heading or heading-adjacent edit occurred.
-        if hasAnyScaledFont(), let storage = textStorage {
+        if hasAnyScaledFont() {
             normalizeHeadingFontsInStorage(storage)
         }
 
@@ -451,7 +452,6 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
         guard !attachments.isEmpty else { return }
 
         let layout = layoutManager
-        let storage = textStorage ?? NSTextStorage()
         for item in attachments {
             let glyphRange = layout.glyphRange(forCharacterRange: item.range, actualCharacterRange: nil)
             var rect = layout.boundingRect(forGlyphRange: glyphRange, in: textContainer)
@@ -461,7 +461,6 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
             let hitRect = rect.insetBy(dx: -4, dy: -4)
             if hitRect.contains(point) {
                 _ = containerPoint
-                _ = storage
                 selectedRange = NSRange(location: item.range.location + item.range.length, length: 0)
                 onMediaClick?(item.attachment, item.range.location)
                 return
@@ -634,7 +633,8 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
     }
 
     private func swapAttachmentImage(key: String, image: UIImage) {
-        guard let storage = textStorage, !loading else { return }
+        guard !loading else { return }
+        let storage = textStorage
         let attachments = RichTextStyles.mediaAttachments(in: attributedText)
         for item in attachments where item.attachment.renderKey == key {
             if item.attachment.image?.size == image.size && item.attachment.image != nil {
