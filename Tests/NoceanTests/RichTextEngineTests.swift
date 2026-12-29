@@ -89,20 +89,32 @@ final class RichTextEngineTests: XCTestCase {
             label: "Sunset.png"
         )
         XCTAssertTrue(inserted.body.text.contains(MEDIA_CHAR_STRING))
-        XCTAssertEqual(inserted.body.text, "Before\u{FFFC}\nafter")
+        // Upstream insertMedia isolates media with newlines before and after.
+        XCTAssertEqual(inserted.body.text, "Before\n\u{FFFC}\n after")
         let mediaSpan = inserted.body.spans.first { $0.type == "image" }
         XCTAssertEqual(mediaSpan?.value, "abc.png")
         XCTAssertEqual(mediaSpan?.label, "Sunset.png")
-        XCTAssertEqual(inserted.cursor, 8)
+        XCTAssertEqual(inserted.cursor, 9)
 
         let removed = RichTextEngine.removeMedia(
             in: inserted.body,
             fileName: "abc.png",
-            startUTF16: inserted.cursor - 2
+            startUTF16: 7
         )
-        // Also consumes trailing newline because it immediately follows the media char.
-        XCTAssertEqual(removed.text, "Beforeafter")
+        // Removes the media char and its following newline, leaving the preceding newline.
+        XCTAssertEqual(removed.text, "Before\n after")
         XCTAssertTrue(removed.spans.filter { $0.isMedia }.isEmpty)
+
+        // Inserting at the start or after an existing newline does not duplicate a leading newline.
+        let atNewline = RichTextEngine.insertMedia(
+            in: RichBody(text: "Line\nEnd"),
+            atUTF16: 5,
+            replaceEndUTF16: 5,
+            kind: .audio,
+            fileName: "clip.m4a",
+            label: "clip.m4a"
+        )
+        XCTAssertEqual(atNewline.body.text, "Line\n\u{FFFC}\nEnd")
     }
 
     func testFormatStateMatchesSelectionAndPending() {

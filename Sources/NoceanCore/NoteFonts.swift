@@ -59,14 +59,14 @@ public enum NoteFonts {
 
     /// Returns the UIKit font for a given font id, size, and style traits.
     public static func uiFont(id: String, size: CGFloat, bold: Bool = false, italic: Bool = false) -> UIFont {
-        let baseWeight: UIFont.Weight = bold ? .bold : .regular
-        let traits: UIFontDescriptor.SymbolicTraits = italic ? .traitItalic : []
         if let font = byId(id), !font.isSystem {
-            if let resolved = loadUIFont(for: font, size: size, weight: baseWeight, traits: traits) {
-                return resolved
+            if let base = loadBaseUIFont(for: font, size: size) {
+                return applyingTraits(base, size: size, bold: bold, italic: italic)
             }
         }
-        return metricsAdjustedFont(UIFont.systemFont(ofSize: size, weight: baseWeight), bold: bold, italic: italic)
+        let weight: UIFont.Weight = bold ? .bold : .regular
+        let system = UIFont.systemFont(ofSize: size, weight: weight)
+        return applyingTraits(system, size: size, bold: bold, italic: italic)
     }
 
     /// Returns a cached base font (regular weight, un-scaled) for a font id.
@@ -83,7 +83,7 @@ public enum NoteFonts {
 
         let resolved: UIFont
         if let font = byId(id), !font.isSystem {
-            resolved = loadUIFont(for: font, size: size, weight: .regular, traits: []) ?? UIFont.systemFont(ofSize: size)
+            resolved = loadBaseUIFont(for: font, size: size) ?? UIFont.systemFont(ofSize: size)
         } else {
             resolved = UIFont.systemFont(ofSize: size)
         }
@@ -102,69 +102,54 @@ public enum NoteFonts {
     public static func registeredFontNames() -> [String] {
         all.compactMap { font -> String? in
             guard !font.isSystem else { return nil }
-            let resolved = loadUIFont(for: font, size: 17, weight: .regular, traits: [])
-            return resolved?.fontName
+            return loadBaseUIFont(for: font, size: 17)?.fontName
         }
     }
 
-    private static func loadUIFont(
-        for font: NoteFont,
-        size: CGFloat,
-        weight: UIFont.Weight,
-        traits: UIFontDescriptor.SymbolicTraits
-    ) -> UIFont? {
-        var base: UIFont?
-        if let psName = font.postScriptName {
-            base = UIFont(name: psName, size: size)
+    private static func loadBaseUIFont(for font: NoteFont, size: CGFloat) -> UIFont? {
+        if let psName = font.postScriptName, let resolved = UIFont(name: psName, size: size) {
+            return resolved
         }
-        if base == nil, let family = font.familyName {
+        if let family = font.familyName {
             let descriptor = UIFontDescriptor(fontAttributes: [.family: family])
-            base = UIFont(descriptor: descriptor, size: size)
+            return UIFont(descriptor: descriptor, size: size)
         }
-        if base == nil, let psName = font.postScriptName,
-           let bundleURL = Bundle.main.url(forResource: (psName as NSString).deletingPathExtension, withExtension: nil) {
-            _ = bundleURL
-        }
-        guard let resolvedBase = base else { return nil }
-        return metricsAdjustedFont(resolvedBase, weight: weight, traits: traits)
+        return nil
     }
 
-    private static func metricsAdjustedFont(
-        _ font: UIFont,
-        bold: Bool,
-        italic: Bool
-    ) -> UIFont {
-        let weight: UIFont.Weight? = bold ? .bold : nil
-        return metricsAdjustedFont(font, weight: weight, traits: italic ? .traitItalic : [])
-    }
-
-    private static func metricsAdjustedFont(
-        _ font: UIFont,
-        weight: UIFont.Weight?,
-        traits: UIFontDescriptor.SymbolicTraits
-    ) -> UIFont {
-        var descriptor = font.fontDescriptor
-        if let weight = weight, let weighted = descriptor.withSymbolicTraits([]) {
-            descriptor = weighted
-            let updated = UIFontDescriptor(
-                fontAttributes: [
-                    .name: descriptor.postscriptName,
-                    .traits: [UIFontDescriptor.TraitKey.weight: weight.rawValue]
-                ]
-            )
-            let sized = updated.withSize(font.pointSize)
-            let weightedFont = UIFont(descriptor: sized, size: font.pointSize)
-            return applyItalic(weightedFont, italic: !traits.isEmpty && traits.contains(.traitItalic))
+    private static func applyingTraits(_ base: UIFont, size: CGFloat, bold: Bool, italic: Bool) -> UIFont {
+        var traits = base.fontDescriptor.symbolicTraits
+        if bold {
+            traits.insert(.traitBold)
+        } else {
+            traits.remove(.traitBold)
         }
-        return applyItalic(font, italic: traits.contains(.traitItalic))
-    }
-
-    private static func applyItalic(_ font: UIFont, italic: Bool) -> UIFont {
-        guard italic else { return font }
-        let combined = font.fontDescriptor.symbolicTraits.union(.traitItalic)
-        if let descriptor = font.fontDescriptor.withSymbolicTraits(combined) {
-            return UIFont(descriptor: descriptor, size: font.pointSize)
+        if italic {
+            traits.insert(.traitItalic)
+        } else {
+            traits.remove(.traitItalic)
         }
-        return font
+        if let descriptor = base.fontDescriptor.withSymbolicTraits(traits) {
+            return UIFont(descriptor: descriptor, size: size)
+        }
+        // Fallback using family + weight trait when symbolic traits cannot be applied directly.
+        let weight: UIFont.Weight = bold ? .bold : .regular
+        var attrs: [UIFontDescriptor.AttributeName: Any] = [
+            .family: base.familyName,
+            .traits: [UIFontDescriptor.TraitKey.weight: weight.rawValue],
+            .size: size
+        ]
+        if italic {
+            attrs[.traits] = [
+                UIFontDescriptor.TraitKey.weight: weight.rawValue,
+                UIFontDescriptor.TraitKey.slant: 0.2
+            ]
+        }
+        let descriptor = UIFontDescriptor(fontAttributes: attrs)
+        let resolved = UIFont(descriptor: descriptor, size: size)
+        if let finalDescriptor = resolved.fontDescriptor.withSymbolicTraits(traits) {
+            return UIFont(descriptor: finalDescriptor, size: size)
+        }
+        return resolved
     }
 }

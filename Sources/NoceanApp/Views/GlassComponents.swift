@@ -168,6 +168,23 @@ struct GlassIconButton: View {
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(tint ?? .primary)
                 .frame(width: size, height: size)
+                .background(
+                    ZStack {
+                        Circle().fill(.ultraThinMaterial)
+                        Circle().fill(tint == .white ? Color.white.opacity(0.12) : Color.clear)
+                    }
+                )
+                .overlay(
+                    Circle().strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.18), Color.white.opacity(0.05)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 1
+                    )
+                )
+                .contentShape(Circle())
         }
         .buttonStyle(PressScaleButtonStyle(pressedScale: 0.88))
         .accessibilityLabel(label)
