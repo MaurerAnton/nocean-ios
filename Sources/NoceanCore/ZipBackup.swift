@@ -97,7 +97,6 @@ public enum ZipBackup {
         for (entry, payload) in entries {
             if entry.isDirectory { continue }
             let path = entry.path.replacingOccurrences(of: "\\", with: "/")
-            let parts = path.split(separator: "/", omittingEmptySubsequences: false)
             let dir: String
             let name: String
             if let slashIdx = path.lastIndex(of: "/") {

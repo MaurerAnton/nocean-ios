@@ -272,8 +272,9 @@ struct EditorScreen: View {
                     mediaByteProvider: { files in
                         files.reduce(Int64(0)) { partial, name in
                             let url = appState.repo.mediaFile(name)
-                            let size = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64) ?? 0
-                            return partial + (size ?? 0)
+                            let attrs = try? FileManager.default.attributesOfItem(atPath: url.path)
+                            let size = (attrs?[.size] as? Int64) ?? 0
+                            return partial + size
                         }
                     },
                     onBack: {

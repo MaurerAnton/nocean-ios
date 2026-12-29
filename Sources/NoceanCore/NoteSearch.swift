@@ -135,13 +135,13 @@ public func fuzzyScore(haystack: String, query: String) -> Int? {
 
     for needleScalar in query.unicodeScalars {
         if CharacterSet.whitespacesAndNewlines.contains(needleScalar) { continue }
-        let needle = needleScalar
+        let needleChar = Character(needleScalar)
+        let needleLower = String(needleChar).lowercased()
         var found = -1
         var cursor = at + 1
         while cursor < count {
             let ch = folded[cursor]
-            let lowerScalar = String(ch).lowercased().unicodeScalars.first ?? ch
-            if lowerScalar == needle || ch == Character(needle) {
+            if String(ch) == needleLower || ch == needleChar {
                 found = cursor
                 break
             }

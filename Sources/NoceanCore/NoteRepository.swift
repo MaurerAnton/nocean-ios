@@ -328,18 +328,8 @@ public final class NoteRepository: @unchecked Sendable {
     }
 
     /// Pinned first, then most recently edited.
-    public static let listOrder = NoteOrderComparator.pinnedThenUpdated
-
-    private enum NoteOrderComparator {
-        static func pinnedThenUpdated(_ lhs: Note, _ rhs: Note) -> Bool {
-            if lhs.pinned != rhs.pinned {
-                return lhs.pinned && !rhs.pinned
-            }
-            if lhs.updatedAt != rhs.updatedAt {
-                return lhs.updatedAt > rhs.updatedAt
-            }
-            return lhs.id < rhs.id
-        }
+    public static let listOrder: (Note, Note) -> Bool = { lhs, rhs in
+        NoteOrder.edited.compare(lhs, rhs)
     }
 }
 

@@ -147,7 +147,7 @@ final class ZipBackupTests: XCTestCase {
             createdAt: 10,
             updatedAt: 20
         )
-        let archive = try ZipBackup.createArchive(entries: [
+        let archive = try ZipArchive.createArchive(entries: [
             ("manifest.json", Data(try NoceanJSON.encodeString(ZipBackup.Manifest(format: ZipBackup.formatName, version: 1, exportedAt: 1, noteCount: 1)).utf8)),
             ("notes/bad.json", Data(try NoceanJSON.encodeString(malformed).utf8))
         ])

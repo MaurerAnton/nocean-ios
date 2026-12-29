@@ -91,7 +91,7 @@ public final class MediaRenderer: @unchecked Sendable {
                 cache.setObject(cached, forKey: key as NSString, cost: Self.byteCost(cached))
                 return cached
             }
-            let durationText = Self.videoDurationText(url: fileURL)
+            let durationText = await Self.videoDurationText(url: fileURL)
             if let frame = await videoFrameAsync(fileURL: fileURL, maxWidth: width) {
                 let card = Self.videoCardImage(frame: frame, duration: durationText)
                 cache.setObject(card, forKey: cacheKey as NSString, cost: Self.byteCost(card))
@@ -101,7 +101,7 @@ public final class MediaRenderer: @unchecked Sendable {
             return Self.cardImage(width: width, dark: dark, accent: accent, title: label ?? "Video", subtitle: durationText, kind: kind)
 
         case .audio:
-            let durationText = Self.videoDurationText(url: fileURL)
+            let durationText = await Self.videoDurationText(url: fileURL)
             let card = Self.cardImage(
                 width: width,
                 dark: dark,
@@ -152,16 +152,17 @@ public final class MediaRenderer: @unchecked Sendable {
         }
     }
 
-    public static func videoDurationSeconds(url: URL) -> Double? {
+    public static func videoDurationSeconds(url: URL) async -> Double? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
         let asset = AVURLAsset(url: url)
-        let duration = CMTimeGetSeconds(asset.duration)
-        guard duration.isFinite, duration >= 0 else { return nil }
-        return duration
+        guard let duration = try? await asset.load(.duration) else { return nil }
+        let secs = CMTimeGetSeconds(duration)
+        guard secs.isFinite, secs >= 0 else { return nil }
+        return secs
     }
 
-    public static func videoDurationText(url: URL) -> String? {
-        guard let secs = videoDurationSeconds(url: url) else { return nil }
+    public static func videoDurationText(url: URL) async -> String? {
+        guard let secs = await videoDurationSeconds(url: url) else { return nil }
         return formatClock(Int(secs))
     }
 

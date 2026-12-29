@@ -58,14 +58,15 @@ struct AuroraBackdrop: View {
         TimelineView(.periodic(from: .now, by: 0.066)) { timeline in
             let phase = computePhase(date: timeline.date)
             Canvas { context, size in
+                var ctx = context
                 let w = size.width
                 let h = size.height
                 let blobs = glass.blobs
                 guard blobs.count >= 3 else { return }
 
-                fillRadial(context: &context, center: CGPoint(x: w * (0.10 + 0.25 * phase), y: h * (0.10 + 0.10 * phase)), radius: w * 0.95, color: blobs[0], alpha: glass.blobAlpha)
-                fillRadial(context: &context, center: CGPoint(x: w * (0.95 - 0.30 * phase), y: h * (0.50 - 0.12 * phase)), radius: w * 0.85, color: blobs[1], alpha: glass.blobAlpha)
-                fillRadial(context: &context, center: CGPoint(x: w * (0.25 + 0.35 * phase), y: h * (0.95 - 0.08 * phase)), radius: w * 0.90, color: blobs[2], alpha: glass.blobAlpha)
+                fillRadial(context: &ctx, center: CGPoint(x: w * (0.10 + 0.25 * phase), y: h * (0.10 + 0.10 * phase)), radius: w * 0.95, color: blobs[0], alpha: glass.blobAlpha)
+                fillRadial(context: &ctx, center: CGPoint(x: w * (0.95 - 0.30 * phase), y: h * (0.50 - 0.12 * phase)), radius: w * 0.85, color: blobs[1], alpha: glass.blobAlpha)
+                fillRadial(context: &ctx, center: CGPoint(x: w * (0.25 + 0.35 * phase), y: h * (0.95 - 0.08 * phase)), radius: w * 0.90, color: blobs[2], alpha: glass.blobAlpha)
             }
             .background(glass.base)
         }
