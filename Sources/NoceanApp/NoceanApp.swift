@@ -82,6 +82,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
+        NoteFonts.ensureFontsRegistered()
         if let manager = backupManager, let repo = repo {
             manager.registerBackgroundTask(repo: repo)
         }

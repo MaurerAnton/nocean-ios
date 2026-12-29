@@ -2,6 +2,7 @@
 
 import Foundation
 import UIKit
+import CoreText
 
 /// A bundled Google Font face available offline in Nocean, matching `NoteFonts.kt`.
 public struct NoteFont: Equatable, Hashable, Identifiable, Sendable {
@@ -46,6 +47,35 @@ public enum NoteFonts {
 
     private static let lock = NSLock()
     private static var fontCache: [String: UIFont] = [:]
+    private static var fontsRegistered = false
+
+    private final class BundleToken {}
+
+    /// Registers all bundled .ttf font files with CoreText for the current process so they resolve
+    /// both in the app bundle and in standalone unit test bundles.
+    public static func ensureFontsRegistered() {
+        lock.lock()
+        if fontsRegistered {
+            lock.unlock()
+            return
+        }
+        fontsRegistered = true
+        lock.unlock()
+
+        let bundles = [Bundle.main, Bundle(for: BundleToken.self)]
+        var urls: [URL] = []
+        for bundle in bundles {
+            if let found = bundle.urls(forResourcesWithExtension: "ttf", subdirectory: nil) {
+                urls.append(contentsOf: found)
+            }
+            if let foundSub = bundle.urls(forResourcesWithExtension: "ttf", subdirectory: "Fonts") {
+                urls.append(contentsOf: foundSub)
+            }
+        }
+        for url in urls {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
 
     public static func byId(_ id: String?) -> NoteFont? {
         guard let id = id else { return nil }
@@ -59,6 +89,7 @@ public enum NoteFonts {
 
     /// Returns the UIKit font for a given font id, size, and style traits.
     public static func uiFont(id: String, size: CGFloat, bold: Bool = false, italic: Bool = false) -> UIFont {
+        ensureFontsRegistered()
         if let font = byId(id), !font.isSystem {
             if let base = loadBaseUIFont(for: font, size: size) {
                 return applyingTraits(base, size: size, bold: bold, italic: italic)
@@ -71,6 +102,7 @@ public enum NoteFonts {
 
     /// Returns a cached base font (regular weight, un-scaled) for a font id.
     public static func typeface(id: String, size: CGFloat = 17) -> UIFont {
+        ensureFontsRegistered()
         if id == defaultFontId {
             return UIFont.systemFont(ofSize: size)
         }
