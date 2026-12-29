@@ -1,0 +1,12 @@
+# Xcode / build artifacts
+.DS_Store
+*.xcodeproj
+xcuserdata/
+DerivedData/
+build/
+build-test/
+build-ios/
+.swiftpm/
+*.xcresult
+__pycache__/
+*.pyc

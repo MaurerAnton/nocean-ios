@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+name: Nocean
+options:
+  bundleIdPrefix: com.maureranton
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    ENABLE_TESTABILITY: YES
+    GENERATE_INFOPLIST_FILE: NO
+targets:
+  NoceanCore:
+    type: library.static
+    platform: iOS
+    sources:
+      - path: Sources/NoceanCore
+    settings:
+      base:
+        PRODUCT_MODULE_NAME: NoceanCore
+        DEFINES_MODULE: YES
+
+  Nocean:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources/NoceanApp
+      - path: Resources
+        optional: true
+    dependencies:
+      - target: NoceanCore
+    info:
+      path: Config/Info.plist
+      properties:
+        CFBundleDisplayName: Nocean
+        CFBundleShortVersionString: "0.2.3"
+        CFBundleVersion: "5"
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UIAppFonts:
+          - caveat.ttf
+          - dm_serif_display.ttf
+          - geist_mono.ttf
+          - inter.ttf
+          - lora.ttf
+          - nunito.ttf
+          - oswald.ttf
+          - playfair_display.ttf
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maureranton.nocean
+        PRODUCT_NAME: Nocean
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: Config/Info.plist
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+
+  NoceanTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests/NoceanTests
+    dependencies:
+      - target: NoceanCore
+      - target: Nocean
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maureranton.nocean.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Nocean.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Nocean"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+  NoceanUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests/NoceanUITests
+    dependencies:
+      - target: Nocean
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.maureranton.nocean.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Nocean
+
+schemes:
+  Nocean:
+    build:
+      targets:
+        NoceanCore: all
+        Nocean: all
+        NoceanTests: [test]
+        NoceanUITests: [test]
+    test:
+      gatherCoverageData: true
+      targets:
+        - name: NoceanTests
+        - name: NoceanUITests
