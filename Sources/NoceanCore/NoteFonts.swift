@@ -10,6 +10,7 @@ public struct NoteFont: Equatable, Hashable, Identifiable, Sendable {
     public let label: String
     public let resourceName: String?
     public let postScriptName: String?
+    public let boldPostScriptName: String?
     public let familyName: String?
 
     public init(
@@ -17,12 +18,14 @@ public struct NoteFont: Equatable, Hashable, Identifiable, Sendable {
         label: String,
         resourceName: String? = nil,
         postScriptName: String? = nil,
+        boldPostScriptName: String? = nil,
         familyName: String? = nil
     ) {
         self.id = id
         self.label = label
         self.resourceName = resourceName
         self.postScriptName = postScriptName
+        self.boldPostScriptName = boldPostScriptName
         self.familyName = familyName
     }
 
@@ -35,14 +38,14 @@ public enum NoteFonts {
 
     public static let all: [NoteFont] = [
         NoteFont(id: defaultFontId, label: "System"),
-        NoteFont(id: "inter", label: "Inter", resourceName: "inter.ttf", postScriptName: "Inter-Regular", familyName: "Inter"),
-        NoteFont(id: "lora", label: "Lora", resourceName: "lora.ttf", postScriptName: "Lora-Regular", familyName: "Lora"),
-        NoteFont(id: "playfair", label: "Playfair Display", resourceName: "playfair_display.ttf", postScriptName: "PlayfairDisplay-Regular", familyName: "Playfair Display"),
-        NoteFont(id: "dm_serif", label: "DM Serif Display", resourceName: "dm_serif_display.ttf", postScriptName: "DMSerifDisplay-Regular", familyName: "DM Serif Display"),
-        NoteFont(id: "nunito", label: "Nunito", resourceName: "nunito.ttf", postScriptName: "Nunito-Regular", familyName: "Nunito"),
-        NoteFont(id: "oswald", label: "Oswald", resourceName: "oswald.ttf", postScriptName: "Oswald-Regular", familyName: "Oswald"),
-        NoteFont(id: "caveat", label: "Caveat", resourceName: "caveat.ttf", postScriptName: "Caveat-Regular", familyName: "Caveat"),
-        NoteFont(id: "geist_mono", label: "Geist Mono", resourceName: "geist_mono.ttf", postScriptName: "GeistMono-Regular", familyName: "Geist Mono"),
+        NoteFont(id: "inter", label: "Inter", resourceName: "inter.ttf", postScriptName: "Inter-Regular", boldPostScriptName: "Inter_700wght", familyName: "Inter"),
+        NoteFont(id: "lora", label: "Lora", resourceName: "lora.ttf", postScriptName: "Lora-Regular", boldPostScriptName: "Lora_700wght", familyName: "Lora"),
+        NoteFont(id: "playfair", label: "Playfair Display", resourceName: "playfair_display.ttf", postScriptName: "PlayfairDisplay-Regular", boldPostScriptName: "PlayfairDisplayRoman_700wght", familyName: "Playfair Display"),
+        NoteFont(id: "dm_serif", label: "DM Serif Display", resourceName: "dm_serif_display.ttf", postScriptName: "DMSerifDisplay-Regular", boldPostScriptName: nil, familyName: "DM Serif Display"),
+        NoteFont(id: "nunito", label: "Nunito", resourceName: "nunito.ttf", postScriptName: "Nunito-ExtraLight", boldPostScriptName: "Nunito_700wght", familyName: "Nunito"),
+        NoteFont(id: "oswald", label: "Oswald", resourceName: "oswald.ttf", postScriptName: "Oswald-Regular", boldPostScriptName: "Oswald_700wght", familyName: "Oswald"),
+        NoteFont(id: "caveat", label: "Caveat", resourceName: "caveat.ttf", postScriptName: "Caveat-Regular", boldPostScriptName: "CaveatRoman_700wght", familyName: "Caveat"),
+        NoteFont(id: "geist_mono", label: "Geist Mono", resourceName: "geist_mono.ttf", postScriptName: "GeistMono-Regular", boldPostScriptName: "GeistMono_700wght", familyName: "Geist Mono"),
     ]
 
     private static let lock = NSLock()
@@ -98,17 +101,39 @@ public enum NoteFonts {
         return !font.isSystem
     }
 
+    /// Returns true if the font carries a bold trait.
+    public static func isBold(_ font: UIFont) -> Bool {
+        font.fontDescriptor.symbolicTraits.contains(.traitBold)
+    }
+
+    /// Returns true if the font carries an italic trait or oblique shear matrix.
+    public static func isItalic(_ font: UIFont) -> Bool {
+        if font.fontDescriptor.symbolicTraits.contains(.traitItalic) {
+            return true
+        }
+        let m = font.fontDescriptor.matrix
+        return abs(m.c) > 0.001 || abs(m.b) > 0.001
+    }
+
     /// Returns the UIKit font for a given font id, size, and style traits.
     public static func uiFont(id: String, size: CGFloat, bold: Bool = false, italic: Bool = false) -> UIFont {
         ensureFontsRegistered()
         if let font = byId(id), !font.isSystem {
+            if bold {
+                if let boldPS = font.boldPostScriptName, let realBold = UIFont(name: boldPS, size: size) {
+                    return italic ? skewItalic(realBold, size: size) : realBold
+                }
+                // Font has no dedicated bold face: fall back to a real bold font so bold trait always applies.
+                let boldSystem = UIFont.systemFont(ofSize: size, weight: .bold)
+                return italic ? skewItalic(boldSystem, size: size) : boldSystem
+            }
             if let base = loadBaseUIFont(for: font, size: size) {
-                return applyingTraits(base, size: size, bold: bold, italic: italic)
+                return italic ? skewItalic(base, size: size) : base
             }
         }
         let weight: UIFont.Weight = bold ? .bold : .regular
         let system = UIFont.systemFont(ofSize: size, weight: weight)
-        return applyingTraits(system, size: size, bold: bold, italic: italic)
+        return italic ? skewItalic(system, size: size) : system
     }
 
     /// Returns a cached base font (regular weight, un-scaled) for a font id.
@@ -141,9 +166,10 @@ public enum NoteFonts {
         byId(id)?.label ?? "System"
     }
 
-    /// Checks whether all bundled font resources are registered with CoreText once app launch executes.
+    /// Returns PostScript names for all bundled non-system fonts registered with CoreText.
     public static func registeredFontNames() -> [String] {
-        all.compactMap { font -> String? in
+        ensureFontsRegistered()
+        return all.compactMap { font -> String? in
             guard !font.isSystem else { return nil }
             return loadBaseUIFont(for: font, size: 17)?.fontName
         }
@@ -170,68 +196,17 @@ public enum NoteFonts {
         return nil
     }
 
-    /// Returns true if the font carries a bold trait.
-    public static func isBold(_ font: UIFont) -> Bool {
-        font.fontDescriptor.symbolicTraits.contains(.traitBold)
-    }
-
-    /// Returns true if the font carries an italic trait or oblique shear matrix.
-    public static func isItalic(_ font: UIFont) -> Bool {
-        if font.fontDescriptor.symbolicTraits.contains(.traitItalic) {
-            return true
-        }
-        let m = font.fontDescriptor.matrix
-        return abs(m.c) > 0.001 || abs(m.b) > 0.001
-    }
-
-    private static func applyingTraits(_ base: UIFont, size: CGFloat, bold: Bool, italic: Bool) -> UIFont {
-        if !bold && !italic {
-            return base.withSize(size)
-        }
-
-        // First try adjusting variable-font weight / symbolic traits directly on the base descriptor.
-        var descriptor = base.fontDescriptor
-        if bold {
-            let weightTrait: [UIFontDescriptor.TraitKey: Any] = [.weight: UIFont.Weight.bold.rawValue]
-            descriptor = descriptor.addingAttributes([.traits: weightTrait])
-            if let withTraits = descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(.traitBold)) {
-                descriptor = withTraits
-            }
-        }
-        if italic {
-            let shear = CGAffineTransform(a: 1, b: 0, c: 0.22, d: 1, tx: 0, ty: 0)
-            descriptor = descriptor.addingAttributes([.matrix: shear])
-            if let withTraits = descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(.traitItalic)) {
-                descriptor = withTraits
-            }
+    private static func skewItalic(_ base: UIFont, size: CGFloat) -> UIFont {
+        let shear = CGAffineTransform(a: 1, b: 0, c: 0.22, d: 1, tx: 0, ty: 0)
+        var descriptor = base.fontDescriptor.addingAttributes([.matrix: shear])
+        if let withTrait = descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(.traitItalic)) {
+            descriptor = withTrait
         }
         let candidate = UIFont(descriptor: descriptor, size: size)
-        if (!bold || isBold(candidate)) && (!italic || isItalic(candidate)) {
+        if isItalic(candidate) {
             return candidate
         }
-
-        // If variable weight did not produce a bold trait, synthesize bold weight on the same point size.
-        if bold && !isBold(candidate) {
-            let weighted = UIFont.systemFont(ofSize: size, weight: .bold)
-            if italic && !isItalic(weighted) {
-                let shear = CGAffineTransform(a: 1, b: 0, c: 0.22, d: 1, tx: 0, ty: 0)
-                let skewed = weighted.fontDescriptor.addingAttributes([.matrix: shear])
-                let final = UIFont(descriptor: skewed, size: size)
-                if isBold(final) && isItalic(final) {
-                    return final
-                }
-            }
-            if isBold(weighted) {
-                return weighted
-            }
-        }
-
-        if italic && !isItalic(candidate) {
-            let shear = CGAffineTransform(a: 1, b: 0, c: 0.22, d: 1, tx: 0, ty: 0)
-            let skewed = base.fontDescriptor.addingAttributes([.matrix: shear])
-            return UIFont(descriptor: skewed, size: size)
-        }
-
-        return candidate
+        // Preserve italic trait even when font descriptor drops symbolic traits.
+        return UIFont(descriptor: descriptor, size: size)
     }
 }
