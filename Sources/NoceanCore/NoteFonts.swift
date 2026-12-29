@@ -161,7 +161,8 @@ public enum NoteFonts {
 
     private static func applyItalic(_ font: UIFont, italic: Bool) -> UIFont {
         guard italic else { return font }
-        if let descriptor = font.fontDescriptor.withSymbolicTraits(.traitItalic) {
+        let combined = font.fontDescriptor.symbolicTraits.union(.traitItalic)
+        if let descriptor = font.fontDescriptor.withSymbolicTraits(combined) {
             return UIFont(descriptor: descriptor, size: font.pointSize)
         }
         return font

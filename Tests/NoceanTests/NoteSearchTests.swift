@@ -71,7 +71,7 @@ final class NoteSearchTests: XCTestCase {
     }
 
     func testModeCyclingAndPersistence() {
-        var mode = NoteSearchMode.plain
+        let mode = NoteSearchMode.plain
         XCTAssertEqual(mode.next(), .fuzzy)
         XCTAssertEqual(mode.next().next(), .regex)
         XCTAssertEqual(mode.next().next().next(), .plain)

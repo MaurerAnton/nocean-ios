@@ -78,7 +78,7 @@ public final class NoteRepository: @unchecked Sendable {
             _notes = merged.sorted(by: Self.listOrder)
             _loaded = true
             lock.unlock()
-            collectUnusedMedia()
+            collectUnusedMediaLocked()
             resumeWaiters()
         }
     }
@@ -261,24 +261,28 @@ public final class NoteRepository: @unchecked Sendable {
     /// Removes unreferenced media files older than 1 hour (leaving recent files alone).
     public func collectUnusedMedia() {
         syncQueue.sync {
-            lock.lock()
-            let used = Set(_notes.flatMap { $0.mediaFiles() })
-            lock.unlock()
+            collectUnusedMediaLocked()
+        }
+    }
 
-            let cutoff = Date(timeIntervalSince1970: Double(clock()) / 1000.0).addingTimeInterval(-3600)
-            let fm = FileManager.default
-            let files = (try? fm.contentsOfDirectory(
-                at: mediaDirectory,
-                includingPropertiesForKeys: [.contentModificationDateKey],
-                options: [.skipsHiddenFiles]
-            )) ?? []
-            for file in files {
-                if used.contains(file.lastPathComponent) { continue }
-                let values = try? file.resourceValues(forKeys: [.contentModificationDateKey])
-                let modDate = values?.contentModificationDate ?? Date.distantFuture
-                if modDate < cutoff {
-                    try? fm.removeItem(at: file)
-                }
+    private func collectUnusedMediaLocked() {
+        lock.lock()
+        let used = Set(_notes.flatMap { $0.mediaFiles() })
+        lock.unlock()
+
+        let cutoff = Date(timeIntervalSince1970: Double(clock()) / 1000.0).addingTimeInterval(-3600)
+        let fm = FileManager.default
+        let files = (try? fm.contentsOfDirectory(
+            at: mediaDirectory,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        )) ?? []
+        for file in files {
+            if used.contains(file.lastPathComponent) { continue }
+            let values = try? file.resourceValues(forKeys: [.contentModificationDateKey])
+            let modDate = values?.contentModificationDate ?? Date.distantFuture
+            if modDate < cutoff {
+                try? fm.removeItem(at: file)
             }
         }
     }

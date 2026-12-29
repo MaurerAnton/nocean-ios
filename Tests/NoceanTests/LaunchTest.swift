@@ -2,7 +2,6 @@
 
 import XCTest
 @testable import NoceanCore
-@testable import Nocean
 
 /// Ports upstream `LaunchTest.kt` behavior to native iOS/AppState launch verification.
 @MainActor

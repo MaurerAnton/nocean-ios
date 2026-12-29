@@ -77,9 +77,9 @@ final class ZipBackupTests: XCTestCase {
             body: RichBody(
                 text: "Evening at the pier\n\u{FFFC}",
                 spans: [
-                    SpanData(type: "heading", start: 0, end: 18, value: "1"),
-                    SpanData(type: "bold", start: 19, end: 25),
-                    SpanData(type: "image", start: 31, end: 32, value: "sunset.png", label: "sunset.png")
+                    SpanData(type: "heading", start: 0, end: 19, value: "1"),
+                    SpanData(type: "bold", start: 0, end: 7),
+                    SpanData(type: "image", start: 20, end: 21, value: "sunset.png", label: "sunset.png")
                 ]
             ),
             createdAt: 1000,

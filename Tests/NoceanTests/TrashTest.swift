@@ -81,7 +81,7 @@ final class TrashTest: XCTestCase {
     }
 
     func testOrphanCleanupRemovesOldUnusedMediaOnly() throws {
-        let fixedNow: Int64 = 1_800_000_000_000
+        let fixedNow: Int64 = Int64(Date().timeIntervalSince1970 * 1000.0)
         let repo = NoteRepository(rootDirectory: tempDir, clock: { fixedNow })
         let oldOrphan = repo.mediaFile("old_orphan.jpg")
         let recentOrphan = repo.mediaFile("recent_orphan.jpg")
