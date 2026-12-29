@@ -75,7 +75,7 @@ public final class NoteRepository: @unchecked Sendable {
             lock.lock()
             let existingIds = Set(_notes.map(\.id))
             let merged = _notes + onDisk.filter { !existingIds.contains($0.id) }
-            _notes = Self.listOrder.sort(merged)
+            _notes = merged.sorted(by: Self.listOrder)
             _loaded = true
             lock.unlock()
             collectUnusedMedia()
@@ -119,7 +119,7 @@ public final class NoteRepository: @unchecked Sendable {
     public func save(_ note: Note) -> Bool {
         lock.lock()
         let filtered = _notes.filter { $0.id != note.id }
-        _notes = Self.listOrder.sort(filtered + [note])
+        _notes = (filtered + [note]).sorted(by: Self.listOrder)
         let isStillCurrent = (_notes.first { $0.id == note.id } == note)
         lock.unlock()
         guard isStillCurrent else { return false }
@@ -252,7 +252,7 @@ public final class NoteRepository: @unchecked Sendable {
                 writeNoteLocked(note)
                 count += 1
             }
-            _notes = Self.listOrder.sort(_notes)
+            _notes = _notes.sorted(by: Self.listOrder)
             lock.unlock()
             return count
         }
