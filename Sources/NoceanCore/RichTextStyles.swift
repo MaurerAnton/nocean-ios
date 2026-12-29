@@ -29,6 +29,15 @@ public final class MediaAttachment: NSTextAttachment {
     }
 }
 
+/// Explicit custom attributes attached alongside `UIFont` so rich text round-trips preserve
+/// every Nocean span (`bold`, `italic`, `font`, `heading`, media) even when a custom font lacks
+/// native bold/italic faces.
+public extension NSAttributedString.Key {
+    static let noceanBold = NSAttributedString.Key("app.auriel.nocean.bold")
+    static let noceanItalic = NSAttributedString.Key("app.auriel.nocean.italic")
+    static let noceanFontId = NSAttributedString.Key("app.auriel.nocean.fontId")
+}
+
 /// Converts `RichBody` to/from `NSAttributedString` using Nocean's exact span model,
 /// bundled Google Fonts, heading scales (1.75 / 1.45 / 1.2), bold/italic traits, and inline media attachments.
 public enum RichTextStyles {
@@ -59,7 +68,10 @@ public enum RichTextStyles {
         let baseAttrs: [NSAttributedString.Key: Any] = [
             .font: NoteFonts.uiFont(id: NoteFonts.defaultFontId, size: baseFontSize),
             .foregroundColor: textColor,
-            .paragraphStyle: paragraph
+            .paragraphStyle: paragraph,
+            .noceanBold: false,
+            .noceanItalic: false,
+            .noceanFontId: NoteFonts.defaultFontId
         ]
         mutable.addAttributes(baseAttrs, range: NSRange(location: 0, length: len))
 
@@ -97,16 +109,21 @@ public enum RichTextStyles {
             let isBold = headingLevel > 0 || boldSpans.contains { $0.start <= span.start && $0.end >= span.end }
             let isItalic = italicSpans.contains { $0.start <= span.start && $0.end >= span.end }
             let font = NoteFonts.uiFont(id: fontId, size: size, bold: isBold, italic: isItalic)
-            mutable.addAttribute(.font, value: font, range: range)
+            mutable.addAttributes([
+                .font: font,
+                .noceanFontId: fontId
+            ], range: range)
         }
 
         // Apply bold and italic traits spanning across ranges (including across font boundaries).
         for span in boldSpans {
             let range = NSRange(location: span.start, length: span.end - span.start)
+            mutable.addAttribute(.noceanBold, value: true, range: range)
             applyTrait(.traitBold, to: mutable, range: range, baseFontSize: baseFontSize)
         }
         for span in italicSpans {
             let range = NSRange(location: span.start, length: span.end - span.start)
+            mutable.addAttribute(.noceanItalic, value: true, range: range)
             applyTrait(.traitItalic, to: mutable, range: range, baseFontSize: baseFontSize)
         }
 
@@ -205,9 +222,13 @@ public enum RichTextStyles {
             let font = attrs[.font] as? UIFont
             let isMediaChar = false
 
-            let isBold = font.map { NoteFonts.isBold($0) } ?? false
-            let isItalic = font.map { NoteFonts.isItalic($0) } ?? false
-            let matchedFontId = matchNoteFontId(font: font)
+            let explicitBold = attrs[.noceanBold] as? Bool
+            let explicitItalic = attrs[.noceanItalic] as? Bool
+            let explicitFontId = attrs[.noceanFontId] as? String
+
+            let isBold = explicitBold ?? (font.map { NoteFonts.isBold($0) } ?? false)
+            let isItalic = explicitItalic ?? (font.map { NoteFonts.isItalic($0) } ?? false)
+            let matchedFontId = explicitFontId ?? matchNoteFontId(font: font)
             let isNewline = UnicodeScalar(ns.character(at: idx)) == "\n"
 
             // Heading detection: font size relative to baseFontSize >= 1.15x.
@@ -299,13 +320,16 @@ public enum RichTextStyles {
         mutable.enumerateAttribute(.font, in: range, options: []) { value, subRange, _ in
             let existing = value as? UIFont
             let size = existing?.pointSize ?? baseFontSize
-            let existingBold = existing.map { NoteFonts.isBold($0) } ?? false
-            let existingItalic = existing.map { NoteFonts.isItalic($0) } ?? false
+            let existingBold = (mutable.attribute(.noceanBold, at: subRange.location, effectiveRange: nil) as? Bool)
+                ?? (existing.map { NoteFonts.isBold($0) } ?? false)
+            let existingItalic = (mutable.attribute(.noceanItalic, at: subRange.location, effectiveRange: nil) as? Bool)
+                ?? (existing.map { NoteFonts.isItalic($0) } ?? false)
             let wantBold = existingBold || trait.contains(.traitBold)
             let wantItalic = existingItalic || trait.contains(.traitItalic)
 
-            var resolvedId = NoteFonts.defaultFontId
-            if let existing = existing {
+            let explicitId = mutable.attribute(.noceanFontId, at: subRange.location, effectiveRange: nil) as? String
+            var resolvedId = explicitId ?? NoteFonts.defaultFontId
+            if explicitId == nil, let existing = existing {
                 let matched = matchNoteFontId(font: existing) ?? NoteFonts.defaultFontId
                 if matched != NoteFonts.defaultFontId {
                     resolvedId = matched

@@ -101,9 +101,20 @@ public enum NoteFonts {
         return !font.isSystem
     }
 
-    /// Returns true if the font carries a bold trait.
+    /// Returns true if the font carries a bold trait or bold variable-font weight/name.
     public static func isBold(_ font: UIFont) -> Bool {
-        font.fontDescriptor.symbolicTraits.contains(.traitBold)
+        if font.fontDescriptor.symbolicTraits.contains(.traitBold) {
+            return true
+        }
+        let ps = font.fontName.lowercased()
+        if ps.contains("bold") || ps.contains("700") || ps.contains("800") || ps.contains("900") {
+            return true
+        }
+        if let traits = font.fontDescriptor.object(forKey: .traits) as? [UIFontDescriptor.TraitKey: Any],
+           let weight = traits[.weight] as? CGFloat, weight >= 0.35 {
+            return true
+        }
+        return false
     }
 
     /// Returns true if the font carries an italic trait or oblique shear matrix.
@@ -121,19 +132,19 @@ public enum NoteFonts {
         if let font = byId(id), !font.isSystem {
             if bold {
                 if let boldPS = font.boldPostScriptName, let realBold = UIFont(name: boldPS, size: size) {
-                    return italic ? skewItalic(realBold, size: size) : realBold
+                    return italic ? applyItalic(realBold, size: size, bold: true) : realBold
                 }
-                // Font has no dedicated bold face: fall back to a real bold font so bold trait always applies.
+                // Font has no dedicated bold face: fall back to a real bold font so bold renders properly.
                 let boldSystem = UIFont.systemFont(ofSize: size, weight: .bold)
-                return italic ? skewItalic(boldSystem, size: size) : boldSystem
+                return italic ? applyItalic(boldSystem, size: size, bold: true) : boldSystem
             }
             if let base = loadBaseUIFont(for: font, size: size) {
-                return italic ? skewItalic(base, size: size) : base
+                return italic ? applyItalic(base, size: size, bold: false) : base
             }
         }
         let weight: UIFont.Weight = bold ? .bold : .regular
         let system = UIFont.systemFont(ofSize: size, weight: weight)
-        return italic ? skewItalic(system, size: size) : system
+        return italic ? applyItalic(system, size: size, bold: bold) : system
     }
 
     /// Returns a cached base font (regular weight, un-scaled) for a font id.
@@ -196,17 +207,20 @@ public enum NoteFonts {
         return nil
     }
 
-    private static func skewItalic(_ base: UIFont, size: CGFloat) -> UIFont {
-        let shear = CGAffineTransform(a: 1, b: 0, c: 0.22, d: 1, tx: 0, ty: 0)
-        var descriptor = base.fontDescriptor.addingAttributes([.matrix: shear])
-        if let withTrait = descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(.traitItalic)) {
-            descriptor = withTrait
+    private static func applyItalic(_ base: UIFont, size: CGFloat, bold: Bool) -> UIFont {
+        if let withTrait = base.fontDescriptor.withSymbolicTraits(base.fontDescriptor.symbolicTraits.union(.traitItalic)) {
+            let italicFont = UIFont(descriptor: withTrait, size: size)
+            if isItalic(italicFont) {
+                return italicFont
+            }
         }
-        let candidate = UIFont(descriptor: descriptor, size: size)
-        if isItalic(candidate) {
-            return candidate
+        let fallbackBase = bold ? UIFont.systemFont(ofSize: size, weight: .bold) : UIFont.systemFont(ofSize: size)
+        if let withTrait = fallbackBase.fontDescriptor.withSymbolicTraits(fallbackBase.fontDescriptor.symbolicTraits.union(.traitItalic)) {
+            let italicFont = UIFont(descriptor: withTrait, size: size)
+            if isItalic(italicFont) {
+                return italicFont
+            }
         }
-        // Preserve italic trait even when font descriptor drops symbolic traits.
-        return UIFont(descriptor: descriptor, size: size)
+        return UIFont.italicSystemFont(ofSize: size)
     }
 }

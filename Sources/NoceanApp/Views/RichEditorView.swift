@@ -245,12 +245,21 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
             storage.beginEditing()
             storage.enumerateAttribute(.font, in: nsRange, options: []) { value, subRange, _ in
                 let existing = value as? UIFont
-                let existingTraits = existing?.fontDescriptor.symbolicTraits ?? []
-                let familyId = Self.matchFontId(font: existing)
-                let wantBold = newLevel > 0 || existingTraits.contains(.traitBold)
-                let wantItalic = existingTraits.contains(.traitItalic)
+                let existingBold = (storage.attribute(.noceanBold, at: subRange.location, effectiveRange: nil) as? Bool)
+                    ?? (existing.map { NoteFonts.isBold($0) } ?? false)
+                let existingItalic = (storage.attribute(.noceanItalic, at: subRange.location, effectiveRange: nil) as? Bool)
+                    ?? (existing.map { NoteFonts.isItalic($0) } ?? false)
+                let familyId = (storage.attribute(.noceanFontId, at: subRange.location, effectiveRange: nil) as? String)
+                    ?? Self.matchFontId(font: existing)
+                let wantBold = newLevel > 0 || existingBold
+                let wantItalic = existingItalic
                 let newFont = NoteFonts.uiFont(id: familyId, size: targetSize, bold: wantBold, italic: wantItalic)
-                storage.addAttribute(.font, value: newFont, range: subRange)
+                storage.addAttributes([
+                    .font: newFont,
+                    .noceanBold: wantBold,
+                    .noceanItalic: wantItalic,
+                    .noceanFontId: familyId
+                ], range: subRange)
             }
             storage.endEditing()
         }
@@ -313,20 +322,29 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
         storage.beginEditing()
         storage.enumerateAttribute(.font, in: range, options: []) { value, subRange, _ in
             let existing = value as? UIFont
-            let existingTraits = existing?.fontDescriptor.symbolicTraits ?? []
+            let existingBold = (storage.attribute(.noceanBold, at: subRange.location, effectiveRange: nil) as? Bool)
+                ?? (existing.map { NoteFonts.isBold($0) } ?? false)
+            let existingItalic = (storage.attribute(.noceanItalic, at: subRange.location, effectiveRange: nil) as? Bool)
+                ?? (existing.map { NoteFonts.isItalic($0) } ?? false)
             let size = existing?.pointSize ?? baseFontSize
-            let familyId = Self.matchFontId(font: existing)
+            let familyId = (storage.attribute(.noceanFontId, at: subRange.location, effectiveRange: nil) as? String)
+                ?? Self.matchFontId(font: existing)
             let wantBold: Bool
             let wantItalic: Bool
             if isBold {
                 wantBold = turnOn
-                wantItalic = existingTraits.contains(.traitItalic)
+                wantItalic = existingItalic
             } else {
-                wantBold = existingTraits.contains(.traitBold)
+                wantBold = existingBold
                 wantItalic = turnOn
             }
             let newFont = NoteFonts.uiFont(id: familyId, size: size, bold: wantBold, italic: wantItalic)
-            storage.addAttribute(.font, value: newFont, range: subRange)
+            storage.addAttributes([
+                .font: newFont,
+                .noceanBold: wantBold,
+                .noceanItalic: wantItalic,
+                .noceanFontId: familyId
+            ], range: subRange)
         }
         storage.endEditing()
         loading = false
@@ -341,12 +359,18 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
         storage.beginEditing()
         storage.enumerateAttribute(.font, in: range, options: []) { value, subRange, _ in
             let existing = value as? UIFont
-            let existingTraits = existing?.fontDescriptor.symbolicTraits ?? []
+            let existingBold = (storage.attribute(.noceanBold, at: subRange.location, effectiveRange: nil) as? Bool)
+                ?? (existing.map { NoteFonts.isBold($0) } ?? false)
+            let existingItalic = (storage.attribute(.noceanItalic, at: subRange.location, effectiveRange: nil) as? Bool)
+                ?? (existing.map { NoteFonts.isItalic($0) } ?? false)
             let size = existing?.pointSize ?? baseFontSize
-            let wantBold = existingTraits.contains(.traitBold)
-            let wantItalic = existingTraits.contains(.traitItalic)
-            let newFont = NoteFonts.uiFont(id: fontId, size: size, bold: wantBold, italic: wantItalic)
-            storage.addAttribute(.font, value: newFont, range: subRange)
+            let newFont = NoteFonts.uiFont(id: fontId, size: size, bold: existingBold, italic: existingItalic)
+            storage.addAttributes([
+                .font: newFont,
+                .noceanFontId: fontId,
+                .noceanBold: existingBold,
+                .noceanItalic: existingItalic
+            ], range: subRange)
         }
         storage.endEditing()
         loading = false
@@ -355,8 +379,14 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
 
     private func hasTraitAtCaret(_ trait: UIFontDescriptor.SymbolicTraits, probeIndex: Int) -> Bool {
         guard probeIndex >= 0, probeIndex < attributedText.length else { return false }
+        if trait == .traitBold, let flag = attributedText.attribute(.noceanBold, at: probeIndex, effectiveRange: nil) as? Bool {
+            return flag
+        }
+        if trait == .traitItalic, let flag = attributedText.attribute(.noceanItalic, at: probeIndex, effectiveRange: nil) as? Bool {
+            return flag
+        }
         if let font = attributedText.attribute(.font, at: probeIndex, effectiveRange: nil) as? UIFont {
-            return font.fontDescriptor.symbolicTraits.contains(trait)
+            return trait == .traitBold ? NoteFonts.isBold(font) : NoteFonts.isItalic(font)
         }
         return false
     }
@@ -364,9 +394,18 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
     private func rangeFullyHasTrait(_ trait: UIFontDescriptor.SymbolicTraits, range: NSRange) -> Bool {
         guard range.length > 0, range.location + range.length <= attributedText.length else { return false }
         var allHave = true
-        attributedText.enumerateAttribute(.font, in: range, options: []) { value, _, stop in
-            if let font = value as? UIFont {
-                if !font.fontDescriptor.symbolicTraits.contains(trait) {
+        let flagKey: NSAttributedString.Key = (trait == .traitBold) ? .noceanBold : .noceanItalic
+        attributedText.enumerateAttributes(in: range, options: []) { attrs, _, stop in
+            if let flag = attrs[flagKey] as? Bool {
+                if !flag {
+                    allHave = false
+                    stop.pointee = true
+                }
+                return
+            }
+            if let font = attrs[.font] as? UIFont {
+                let has = (trait == .traitBold) ? NoteFonts.isBold(font) : NoteFonts.isItalic(font)
+                if !has {
                     allHave = false
                     stop.pointee = true
                 }
@@ -384,10 +423,19 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
         if loading || skipTypingStyles { return true }
         inTextChange = true
         let probe = range.length > 0 ? range.location : range.location - 1
-        let probeTraits = fontTraitsAt(probe)
-        pendingTypingBold = pendingBold ?? probeTraits.contains(.traitBold)
-        pendingTypingItalic = pendingItalic ?? probeTraits.contains(.traitItalic)
-        pendingTypingFont = pendingFont ?? fontIdAt(probe)
+        if probe >= 0, probe < attributedText.length {
+            let probeBold = (attributedText.attribute(.noceanBold, at: probe, effectiveRange: nil) as? Bool)
+                ?? NoteFonts.isBold(attributedText.attribute(.font, at: probe, effectiveRange: nil) as? UIFont ?? UIFont.systemFont(ofSize: baseFontSize))
+            let probeItalic = (attributedText.attribute(.noceanItalic, at: probe, effectiveRange: nil) as? Bool)
+                ?? NoteFonts.isItalic(attributedText.attribute(.font, at: probe, effectiveRange: nil) as? UIFont ?? UIFont.systemFont(ofSize: baseFontSize))
+            pendingTypingBold = pendingBold ?? probeBold
+            pendingTypingItalic = pendingItalic ?? probeItalic
+            pendingTypingFont = pendingFont ?? ((attributedText.attribute(.noceanFontId, at: probe, effectiveRange: nil) as? String) ?? Self.matchFontId(font: attributedText.attribute(.font, at: probe, effectiveRange: nil) as? UIFont))
+        } else {
+            pendingTypingBold = pendingBold ?? false
+            pendingTypingItalic = pendingItalic ?? false
+            pendingTypingFont = pendingFont ?? NoteFonts.defaultFontId
+        }
         changedRange = NSRange(location: range.location, length: (text as NSString).length)
         return true
     }
@@ -409,7 +457,12 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
                     bold: pendingTypingBold,
                     italic: pendingTypingItalic
                 )
-                storage.addAttribute(.font, value: newFont, range: subRange)
+                storage.addAttributes([
+                    .font: newFont,
+                    .noceanBold: pendingTypingBold,
+                    .noceanItalic: pendingTypingItalic,
+                    .noceanFontId: pendingTypingFont
+                ], range: subRange)
             }
             storage.endEditing()
             loading = false
@@ -542,13 +595,22 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
             let targetSize = baseFontSize * (p.level > 0 ? RichTextEngine.headingScale(for: p.level) : 1.0)
             storage.enumerateAttribute(.font, in: nsRange, options: []) { value, subRange, _ in
                 guard let existing = value as? UIFont else { return }
-                let traits = existing.fontDescriptor.symbolicTraits
-                let wantBold = p.level > 0 || traits.contains(.traitBold)
-                let wantItalic = traits.contains(.traitItalic)
-                let familyId = Self.matchFontId(font: existing)
+                let existingBold = (storage.attribute(.noceanBold, at: subRange.location, effectiveRange: nil) as? Bool)
+                    ?? NoteFonts.isBold(existing)
+                let existingItalic = (storage.attribute(.noceanItalic, at: subRange.location, effectiveRange: nil) as? Bool)
+                    ?? NoteFonts.isItalic(existing)
+                let wantBold = p.level > 0 || existingBold
+                let wantItalic = existingItalic
+                let familyId = (storage.attribute(.noceanFontId, at: subRange.location, effectiveRange: nil) as? String)
+                    ?? Self.matchFontId(font: existing)
                 let desired = NoteFonts.uiFont(id: familyId, size: targetSize, bold: wantBold, italic: wantItalic)
-                if abs(existing.pointSize - desired.pointSize) > 0.5 || wantBold != traits.contains(.traitBold) {
-                    storage.addAttribute(.font, value: desired, range: subRange)
+                if abs(existing.pointSize - desired.pointSize) > 0.5 || wantBold != existingBold {
+                    storage.addAttributes([
+                        .font: desired,
+                        .noceanBold: wantBold,
+                        .noceanItalic: wantItalic,
+                        .noceanFontId: familyId
+                    ], range: subRange)
                 }
             }
         }
@@ -580,7 +642,10 @@ final class RichEditorTextView: UITextView, UITextViewDelegate, UIGestureRecogni
         [
             .font: font,
             .foregroundColor: textColorOverride,
-            .paragraphStyle: RichTextStyles.baseParagraphStyle()
+            .paragraphStyle: RichTextStyles.baseParagraphStyle(),
+            .noceanBold: false,
+            .noceanItalic: false,
+            .noceanFontId: NoteFonts.defaultFontId
         ]
     }
 
