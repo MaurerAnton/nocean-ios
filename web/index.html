@@ -1,0 +1,28 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0F62FE" />
+    <meta name="description" content="Nocean Web PWA — offline rich-text notes with frosted glass aesthetic" />
+    <title>Nocean</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <style>
+      @font-face { font-family: 'Inter'; src: url('./fonts/inter.ttf') format('truetype'); font-weight: 100 900; font-display: swap; }
+      @font-face { font-family: 'Lora'; src: url('./fonts/lora.ttf') format('truetype'); font-weight: 400 700; font-display: swap; }
+      @font-face { font-family: 'Playfair Display'; src: url('./fonts/playfair_display.ttf') format('truetype'); font-weight: 400 700; font-display: swap; }
+      @font-face { font-family: 'DM Serif Display'; src: url('./fonts/dm_serif_display.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+      @font-face { font-family: 'Nunito'; src: url('./fonts/nunito.ttf') format('truetype'); font-weight: 200 900; font-display: swap; }
+      @font-face { font-family: 'Oswald'; src: url('./fonts/oswald.ttf') format('truetype'); font-weight: 400 700; font-display: swap; }
+      @font-face { font-family: 'Caveat'; src: url('./fonts/caveat.ttf') format('truetype'); font-weight: 400 700; font-display: swap; }
+      @font-face { font-family: 'Geist Mono'; src: url('./fonts/geist_mono.ttf') format('truetype'); font-weight: 400 700; font-display: swap; }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/ui/app.ts"></script>
+  </body>
+</html>
